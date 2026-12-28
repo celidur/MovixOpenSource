@@ -24,23 +24,18 @@
 
   self.moduleName = @"Movix";
   self.initialProps = @{};
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+  // React Native démarre à la connexion de la scène (SceneDelegate) : sous le
+  // cycle de vie UIScene, le lien qui a lancé l'app n'est connu qu'à ce moment.
+  return YES;
 }
 
-- (BOOL)application:(UIApplication *)application
-            openURL:(NSURL *)url
-            options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options
+- (void)startReactNativeInScene:(UIWindowScene *)scene launchOptions:(NSDictionary *)launchOptions
 {
-  return [RCTLinkingManager application:application openURL:url options:options];
-}
-
-- (BOOL)application:(UIApplication *)application
-continueUserActivity:(NSUserActivity *)userActivity
-  restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *))restorationHandler
-{
-  return [RCTLinkingManager application:application
-                          continueUserActivity:userActivity
-                            restorationHandler:restorationHandler];
+  if (self.window == nil) {
+    [super application:UIApplication.sharedApplication didFinishLaunchingWithOptions:launchOptions];
+  }
+  self.window.windowScene = scene;
+  [self.window makeKeyAndVisible];
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge
@@ -55,6 +50,50 @@ continueUserActivity:(NSUserActivity *)userActivity
 #else
   return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
+}
+
+@end
+
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions
+{
+  // Même forme que les launchOptions historiques, lue par Linking.getInitialURL.
+  NSMutableDictionary *launchOptions = [NSMutableDictionary new];
+  NSURL *url = connectionOptions.URLContexts.anyObject.URL;
+  if (url != nil) {
+    launchOptions[UIApplicationLaunchOptionsURLKey] = url;
+  }
+  NSUserActivity *activity = connectionOptions.userActivities.anyObject;
+  if (activity != nil) {
+    launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = @{
+      UIApplicationLaunchOptionsUserActivityTypeKey : activity.activityType,
+      @"UIApplicationLaunchOptionsUserActivityKey" : activity,
+    };
+  }
+
+  AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+  [appDelegate startReactNativeInScene:(UIWindowScene *)scene launchOptions:launchOptions];
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts
+{
+  for (UIOpenURLContext *context in URLContexts) {
+    [RCTLinkingManager application:UIApplication.sharedApplication openURL:context.URL options:@{}];
+  }
+}
+
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity
+{
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:userActivity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> *objects){
+              }];
 }
 
 @end
