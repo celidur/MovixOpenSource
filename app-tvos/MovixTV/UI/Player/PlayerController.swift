@@ -313,6 +313,8 @@ final class PlayerController {
         item.externalMetadata = metadata()
         started = false
         launchedAt = .now
+        // Sinon la lecture de l'ancienne source ferait croire que celle-ci a démarré.
+        player.pause()
         observe(item, source: source, start: start)
         player.replaceCurrentItem(with: item)
         player.play()
